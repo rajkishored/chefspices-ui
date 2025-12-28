@@ -1,6 +1,6 @@
 import axios from "axios";
 
-export const baseURL = `https://api.hikoki-powertools.co.in/api/`;
+export const baseURL = `http://localhost:5000/api/`;
 
 const axiosInstance = axios.create({
   baseURL: baseURL,
@@ -12,9 +12,10 @@ axiosInstance.interceptors.request.use((config) => {
     sessionStorage.getItem("authToken") ||
     localStorage.getItem("authToken") ||
     "";
+    // alert(token)  
   config.params = config.params || {};
   if (!!token && config.headers.Brearer === undefined) {
-    config.headers.Token = `${token}`;
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });

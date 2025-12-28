@@ -15,14 +15,12 @@ import { useRouter } from "next/router";
 import images from "../assets/images/Sugar.png";
 import chef from "../assets/images/cheflogo.png";
 import Image from "next/image";
-import { login } from "./api/api";
+import { checkSales, login } from "./api/api";
 
 interface LoginFormData {
   email: string;
   password: string;
-  latitude: string;
-  longitude: string;
-  rememberMe: boolean;
+ 
 }
 
 const Login: React.FC = () => {
@@ -30,9 +28,7 @@ const Login: React.FC = () => {
   const [formData, setFormData] = useState<LoginFormData>({
     email: "",
     password: "",
-    latitude: "",
-    longitude: "",
-    rememberMe: false,
+   
   });
 
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -72,9 +68,9 @@ const Login: React.FC = () => {
     );
   };
 
-  useEffect(() => {
-    getCurrentLocation();
-  }, []);
+  // useEffect(() => {
+  //   getCurrentLocation();
+  // }, []);
 
   const validateForm = (): boolean => {
     const newErrors: { email?: string; password?: string } = {};
@@ -97,51 +93,64 @@ const Login: React.FC = () => {
 
     if (!validateForm()) return;
 
-    if (locationLoading) {
-      setApiError("Please wait while we detect your location...");
-      return;
-    }
+    // if (locationLoading) {
+    //   setApiError("Please wait while we detect your location...");
+    //   return;
+    // }
 
-    if (!formData.latitude || !formData.longitude) {
-      setApiError("Unable to detect location. Please try again.");
-      getCurrentLocation();
-      return;
-    }
+    // if (!formData.latitude || !formData.longitude) {
+    //   setApiError("Unable to detect location. Please try again.");
+    //   getCurrentLocation();
+    //   return;
+    // }
 
     setIsLoading(true);
 
-  //   try {
-  //     const payload = {
-  //       UserName: formData.email,
-  //       // Password: formData.password,
-  //       Latitude: formData.latitude,
-  //       Longitude: formData.longitude,
-  //     };
-  //     console.log("Login payload:", payload);
+    try {
+      const payload = {
+        phone: formData.email,
+        password: formData.password,
+       
+      };
+      console.log("Login payload:", payload);
 
-  //     const response = await login(payload);
-  //     console.log("Login response:", response);
+      const response = await login(payload);
+      console.log("Login response:", response.data.tok);
 
-  //     if (!response.error) {
-  //       localStorage.setItem("authToken", response.user.token);
-  //       localStorage.setItem("userData", JSON.stringify(response.user));
-  //       router.push("/RequestServices");
-  //     } else {
-  //       setApiError(response.message || "Login failed.");
-  //     }
-  //   } catch (error: any) {
-  //     console.error("Login failed:", error);
-  //     setApiError(error.errorMsg || "Login failed. Please try again.");
-  //   } finally {
-  //     setIsLoading(false);
-  //   }
+      // alert(response.data.tok)
+        localStorage.setItem("authToken", response.data.tok);
+          localStorage.setItem("userID", response.data.id);
+            localStorage.setItem("userName", response.data.name);
+              localStorage.setItem("role", response.data.role);
+        // localStorage.setItem("userData", JSON.stringify(response.user));
+
+
+      const response2 =await checkSales(response?.data.id);
+      console.log(response2,"asa");
+      if(response2.message === "Sales not completed"){
+         router.push(`/salesCreate?id=${response.data.id}`)
+         return;
+      }
+      
+
+     
+
+
+
+        router.push("/RequestServices");
+   
+    } catch (error: any) {
+      console.error("Login failed:", error);
+      setApiError(error.errorMsg || "Login failed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   // };
-  sessionStorage.setItem("userData", JSON.stringify({ role: "HO" }));
-  router.push("/RequestServices");
+  
   }
 
   const handleInputChange = (
-    field: keyof Pick<LoginFormData, "email" | "password" | "rememberMe">,
+    field: keyof Pick<LoginFormData, "email" | "password" >,
     value: string | boolean
   ) => {
     setFormData((prev) => ({
@@ -200,7 +209,7 @@ const Login: React.FC = () => {
               </h1>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Username
+                  Phone
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -270,19 +279,7 @@ const Login: React.FC = () => {
 
               {/* Remember Me & Forgot Password */}
               <div className="flex items-center justify-between">
-                <label className="flex items-center cursor-pointer group">
-                  <input
-                    type="checkbox"
-                    checked={formData.rememberMe}
-                    onChange={(e) =>
-                      handleInputChange("rememberMe", e.target.checked)
-                    }
-                    className="w-4 h-4 text-green-600 bg-slate-50 border-slate-300 rounded focus:ring-2 focus:ring-green-500/20 transition-all"
-                  />
-                  <span className="ml-2 text-sm text-slate-700 group-hover:text-slate-900">
-                    Remember me
-                  </span>
-                </label>
+        
                 <button
                   type="button"
                   className="text-sm  text-blue-600 hover:text-blue-500 transition-colors"
@@ -295,18 +292,13 @@ const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={isLoading || locationLoading}
+                disabled={isLoading }
                 className="w-full bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white py-3.5 px-6 rounded-xl font-semibold shadow-lg shadow-red-500/30 hover:shadow-xl hover:shadow-red-500/40 focus:outline-none focus:ring-4 focus:ring-red-500/50 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
               >
                 {isLoading ? (
                   <>
                     <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
                     <span>Signing in...</span>
-                  </>
-                ) : locationLoading ? (
-                  <>
-                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                    <span>Initializing...</span>
                   </>
                 ) : (
                   <>
@@ -316,6 +308,15 @@ const Login: React.FC = () => {
                 )}
               </button>
             </div>
+                <p className="text-center text-sm text-slate-600">
+              New SalesMan?{" "}
+              <button
+               onClick={()=>router.push("/register")}
+                className="font-semibold text-green-600 hover:text-green-600"
+              >
+                Register
+              </button>
+            </p>
           </div>
 
           {/* Footer */}

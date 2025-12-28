@@ -1,246 +1,327 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import axios from "axios";
+import { getCities, getDistrict, getPlaces, getRoute, postCity, postDistrict, postPlace, postPlaces, postRoute, updateCity, updateDistrict, updatePlaces, updateRoute } from "@/src/pages/api/api";
 
-type Place = string;
-type Route = { name: string; places: Place[] };
-type City = { name: string; routes: Route[] };
-type District = { name: string; cities: City[] };
+interface District {
+  id: number;
+  name: String;
+  createdDate?: string;
+}
+
+interface Cities {
+  id: number;
+  name: string;
+  createdDate: string;
+    district: {
+      id: number;
+      name: string;
+      createdDate: string;
+    };
+}
+interface Routes {
+  id: number;
+  name: string;
+  createdDate: string;
+    city: {
+      id: number;
+      name: string;
+      createdDate: string;
+    };
+}
+interface Places {
+  id: number;
+  name: string;
+  createdDate: string;
+    places: {
+      id: number;
+      name: string;
+       order: number,
+       description:string,
+      createdDate: string;
+    };
+}
+
+const Modal = ({
+  modalOpen,
+  isEditing,
+  modalType,
+  newName,
+  setNewName,
+   placeOrder,
+  setPlaceOrder,
+  onClose,
+  onSave,
+}: any) => {
+  if (!modalOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/20 backdrop-blur-md flex justify-center items-center z-50">
+      <div className="bg-white p-6 rounded-lg shadow-lg w-96">
+        <h3 className="text-lg font-semibold mb-4">
+          {isEditing ? "Edit" : "Add"} {modalType}
+        </h3>
+
+        <input
+          className="w-full border p-2 rounded mb-4"
+          placeholder={`Enter ${modalType} name`}
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+        />
+        {modalType === "place" && (
+  <input
+    type="number"
+    min={1}
+    className="w-full border p-2 rounded mb-4"
+    placeholder="Enter place order"
+    value={placeOrder}
+    onChange={(e) => setPlaceOrder(Number(e.target.value))}
+  />
+)}
+
+        <div className="flex justify-end gap-2">
+          <button className="px-4 py-2 border rounded" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="px-4 py-2 bg-blue-600 rounded text-white" onClick={onSave}>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
 
 export default function RouteSetupPage() {
   // ===================================
-  // 🔹 DATA STATE
+  // DATA STATES
   // ===================================
-  const [districts, setDistricts] = useState<District[]>([
-    {
-      name: "Chamarajanagar",
-      cities: [
-        {
-          name: "Gundlupet",
-          routes: [
-            { name: "Route 1", places: ["Town A", "Town B"] },
-            { name: "Route 2", places: ["Village X", "Village Y"] },
-          ],
-        },
-      ],
-    },
-  ]);
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [cities, setCities] = useState<Cities[]>([]);
+  const [routes, setRoutes] = useState<Routes[]>([]);
+  const [places, setPlaces] = useState<Places[]>([]);
 
-  // Current selections
-  const [selectedDistrict, setSelectedDistrict] = useState("");
-  const [selectedCity, setSelectedCity] = useState("");
-  const [selectedRoute, setSelectedRoute] = useState("");
+  // Selected IDs
+  const [selectedDistrictId, setSelectedDistrictId] = useState<number | null>(
+    null
+  );
+  const [selectedCityId, setSelectedCityId] = useState<number | null>(null);
+  const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
 
-  // Section-specific edit mode
-  type EditSection = "district" | "city" | "route" | "place" | "";
-  const [editSection, setEditSection] = useState<EditSection>("");
+  // Names
+  const [selectedDistrict, setSelectedDistrict] = useState<string>("");
+  const [selectedCity, setSelectedCity] = useState<string>("");
+  const [selectedRoute, setSelectedRoute] = useState<string>("");
 
-  // Modal control
+  // Modal
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalType, setModalType] = useState<"district" | "city" | "route" | "place" | "">("");
+  const [modalType, setModalType] =
+    useState<"district" | "city" | "route" | "place" | "">("");
   const [isEditing, setIsEditing] = useState(false);
-  const [editTarget, setEditTarget] = useState("");
   const [newName, setNewName] = useState("");
+  const [editId, setEditId] = useState<number | null>(null);
 
-  // Derived references
-  const currentDistrict = districts.find((d) => d.name === selectedDistrict);
-  const currentCity = currentDistrict?.cities.find((c) => c.name === selectedCity);
-  const currentRoute = currentCity?.routes.find((r) => r.name === selectedRoute);
 
-  // Utility to safely update nested structure
-  const updateDistricts = (fn: (copy: District[]) => void) => {
-    setDistricts((prev) => {
-      const copy = JSON.parse(JSON.stringify(prev)) as District[];
-      fn(copy);
-      return copy;
-    });
+  const [editSection, setEditSection] =
+    useState<"district" | "city" | "route" | "place" | "">("");
+
+    const [placeOrder, setPlaceOrder] = useState<number>(1);
+  // ===================================
+  // FETCH DATA
+  // ===================================
+  useEffect(() => {
+    fetchDistricts();
+  }, []);
+
+  const fetchDistricts = async () => {
+    const res = await getDistrict();
+    setDistricts(res.data);
+  };
+
+  const fetchCities = async (districtId: number) => {
+    const res = await getCities(districtId);
+    setCities(res.data.cities);
+  };
+
+  const fetchRoutes = async (cityId: number) => {
+    const res = await getRoute(cityId);
+    setRoutes(res.data.routes);
+  };
+
+  const fetchPlaces = async (routeId: number) => {
+    const res = await getPlaces(routeId);
+
+    const sorted = res.data.places.sort((a: Places, b: Places) => a.order  - b.order);
+
+    setPlaces(sorted);
   };
 
   // ===================================
-  // 🔹 CRUD LOGIC
+  // SAVE HANDLERS
   // ===================================
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!newName.trim()) return;
 
-    updateDistricts((copy) => {
+    try {
       if (modalType === "district") {
-        if (isEditing) {
-          const d = copy.find((d) => d.name === editTarget);
-          if (d) d.name = newName;
-        } else {
-          copy.push({ name: newName, cities: [] });
+
+        if(isEditing && editId){
+        await updateDistrict({ name: newName , id: editId! });
+        fetchDistricts();
+        }
+        else{
+        await postDistrict({ name: newName });
+        fetchDistricts();
+        }
+
+       
+      }
+
+      if (modalType === "city") { 
+        if(isEditing && editId){
+        await updateCity({ name: newName , id: editId! });
+        fetchCities(selectedDistrictId!);
+        }
+        else{
+       await postCity({
+          name: newName,
+          district_id: selectedDistrictId!,
+        });   
+          fetchCities(selectedDistrictId!);     
         }
       }
 
-      if (modalType === "city" && currentDistrict) {
-        const d = copy.find((d) => d.name === currentDistrict.name);
-        if (!d) return;
-        if (isEditing) {
-          const c = d.cities.find((c) => c.name === editTarget);
-          if (c) c.name = newName;
-        } else {
-          d.cities.push({ name: newName, routes: [] });
+      if (modalType === "route") {
+        
+        if(isEditing && editId){
+        await updateRoute({ name: newName , id: editId! });
+        fetchRoutes(selectedCityId!);
+        }
+        else{
+        await postRoute({
+          name: newName,
+          city_id: selectedCityId,
+        });
+        fetchRoutes(selectedCityId!);
         }
       }
 
-      if (modalType === "route" && currentCity) {
-        const d = copy.find((d) => d.name === currentDistrict?.name);
-        const c = d?.cities.find((c) => c.name === currentCity.name);
-        if (!c) return;
-        if (isEditing) {
-          const r = c.routes.find((r) => r.name === editTarget);
-          if (r) r.name = newName;
-        } else {
-          c.routes.push({ name: newName, places: [] });
+      if (modalType === "place") {
+        const payload = {
+          name: newName,
+      order: placeOrder,
+          description: "Demo place description",
+          route_id: selectedRouteId,
+        };
+         const payload2 = {
+          name: newName,
+      order: placeOrder,
+          description: "Demo place description",
+          id: editId!,
+        };
+        
+
+       
+
+
+        if(isEditing && editId){
+        await updatePlaces(payload2)
+         fetchPlaces(selectedRouteId!);
+        }
+        else{
+        
+        await postPlaces(payload);
+        fetchPlaces(selectedRouteId!);
+
+       
         }
       }
 
-      if (modalType === "place" && currentRoute) {
-        const d = copy.find((d) => d.name === currentDistrict?.name);
-        const c = d?.cities.find((c) => c.name === currentCity?.name);
-        const r = c?.routes.find((r) => r.name === currentRoute.name);
-        if (!r) return;
-        if (isEditing) {
-          const i = r.places.indexOf(editTarget);
-          if (i >= 0) r.places[i] = newName;
-        } else {
-          r.places.push(newName);
-        }
-      }
-    });
-
-    setModalOpen(false);
-    setIsEditing(false);
-    setNewName("");
-  };
-
-  const handleDelete = (type: string, name: string) => {
-    updateDistricts((copy) => {
-      if (type === "district") {
-        const i = copy.findIndex((d) => d.name === name);
-        if (i >= 0) copy.splice(i, 1);
-        if (selectedDistrict === name) {
-          setSelectedDistrict("");
-          setSelectedCity("");
-          setSelectedRoute("");
-        }
-      }
-
-      if (type === "city" && currentDistrict) {
-        const d = copy.find((d) => d.name === currentDistrict.name);
-        if (d) d.cities = d.cities.filter((c) => c.name !== name);
-      }
-
-      if (type === "route" && currentCity) {
-        const d = copy.find((d) => d.name === currentDistrict?.name);
-        const c = d?.cities.find((c) => c.name === currentCity.name);
-        if (c) c.routes = c.routes.filter((r) => r.name !== name);
-      }
-
-      if (type === "place" && currentRoute) {
-        const d = copy.find((d) => d.name === currentDistrict?.name);
-        const c = d?.cities.find((c) => c.name === currentCity?.name);
-        const r = c?.routes.find((r) => r.name === currentRoute.name);
-        if (r) r.places = r.places.filter((p) => p !== name);
-      }
-    });
-  };
-
-  const handleDragEnd = (result: any) => {
-    if (!result.destination || !currentRoute) return;
-    updateDistricts((copy) => {
-      const d = copy.find((d) => d.name === currentDistrict?.name);
-      const c = d?.cities.find((c) => c.name === currentCity?.name);
-      const r = c?.routes.find((r) => r.name === currentRoute.name);
-      if (!r) return;
-      const items = Array.from(r.places);
-      const [moved] = items.splice(result.source.index, 1);
-      items.splice(result.destination.index, 0, moved);
-      r.places = items;
-    });
+      setModalOpen(false);
+      setNewName("");
+      setIsEditing(false);
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   // ===================================
-  // 🔹 UI HELPERS
+  // DELETE
   // ===================================
-  const openModal = (type: typeof modalType, edit = false, name = "") => {
+  const handleDelete = async (type: string, name: number) => {
+    await axios.post(`/api/${type}/delete`, {
+      name,
+      district: selectedDistrict,
+      city: selectedCity,
+      route: selectedRoute,
+    });
+
+    if (type === "district") fetchDistricts();
+    if (type === "city") fetchCities(selectedDistrictId!);
+    if (type === "route") fetchRoutes(selectedCityId!);
+    if (type === "place") fetchPlaces(selectedRouteId!);
+  };
+
+  // ===================================
+  // MODAL OPEN
+  // ===================================
+  const openModal = (
+    type: typeof modalType,
+    edit = false,
+    id: number | null = null,
+    name = "",
+    order?: number
+  ) => {
     setModalType(type);
     setIsEditing(edit);
-    setEditTarget(name);
+    alert(name)
+    setEditId(id);
     setNewName(edit ? name : "");
+      setPlaceOrder(order  ?? places.length + 1); // default order
     setModalOpen(true);
   };
 
-  const Modal = () =>
-    modalOpen && (
-     <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50">
-        <div className="bg-white p-6 rounded-lg shadow-lg w-96">
-          <h3 className="text-lg font-semibold mb-4">
-            {isEditing ? "Edit" : "Add New"} {modalType}
-          </h3>
-          <input
-            type="text"
-            className="w-full border p-2 rounded-md mb-4 focus:ring-2 focus:ring-blue-400"
-            placeholder={`Enter ${modalType} name`}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            autoFocus
-          />
-          <div className="flex justify-end gap-2">
-            <button
-              className="px-4 py-2 border rounded-md"
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </button>
-            <button
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-              onClick={handleSave}
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-
+  // ===================================
+  // ManageCard
+  // ===================================
   const ManageCard = ({
     title,
     items,
     type,
   }: {
     title: string;
-    items: string[];
+    items: { id: number; name: string; order?: number }[];
     type: typeof modalType;
   }) => (
-    <div className="bg-white rounded-lg shadow-sm border p-4 mb-5">
-      <div className="flex justify-between items-center mb-3">
-        <h3 className="font-semibold text-gray-700">{title}</h3>
+    <div className="bg-white p-4 rounded border shadow mb-4">
+      <div className="flex justify-between items-center mb-2">
+        <h3 className="font-semibold">{title}</h3>
         <button
           onClick={() => openModal(type)}
-          className="bg-blue-600 text-white px-3 py-1 text-sm rounded-md hover:bg-blue-700"
+          className="px-3 py-1 bg-blue-600 text-white rounded text-sm"
         >
           + Add
         </button>
       </div>
+
       <ul className="divide-y">
         {items.map((item) => (
-          <li
-            key={item}
-            className="py-2 flex justify-between items-center hover:bg-gray-50 px-2 rounded"
-          >
-            <span>{item}</span>
+          <li key={item.id} className="py-2 flex justify-between items-center">
+          <span> {item!.order && <span>{item!.order}: </span> }  <span>{item.name}</span></span> 
             <div className="flex gap-2">
               <button
-                onClick={() => openModal(type, true, item)}
-                className="text-blue-600 hover:text-blue-800"
+                onClick={() => openModal(type, true, item.id,item.name,item.order!)}
+                className="text-blue-600"
               >
                 ✏️
               </button>
               <button
-                onClick={() => handleDelete(type, item)}
-                className="text-red-600 hover:text-red-800"
+                onClick={() => handleDelete(type, item.id)}
+                className="text-red-600"
               >
                 🗑️
               </button>
@@ -252,213 +333,222 @@ export default function RouteSetupPage() {
   );
 
   // ===================================
-  // 🔹 MAIN UI
+  // MAIN UI
   // ===================================
   return (
-    <div className="w-full bg-gray-50 border-t-1 border-t-green-600 shadow-xl flex justify-center min-h-[100%] rounded-xl">
-      <main className="w-full max-w-3xl p-8">
-        <h1 className="text-3xl font-bold text-gray-800 mb-8">🧭 Route Setup</h1>
+    <div className="w-full flex justify-center p-6 bg-gray-50">
+      <main className="max-w-3xl w-full">
+        <h1 className="text-3xl font-bold mb-6">🧭 Route Setup</h1>
 
-        {/* DISTRICT SECTION */}
-        <div className="flex justify-between items-center mb-4">
+        {/* ---------------- DISTRICTS ---------------- */}
+        <div className="flex justify-between items-center mb-2">
           <h2 className="font-semibold text-lg">Districts</h2>
           <button
-            onClick={() =>
-              setEditSection(editSection === "district" ? "" : "district")
-            }
             className={`px-3 py-1 rounded text-white ${
               editSection === "district" ? "bg-red-600" : "bg-blue-600"
             }`}
+            onClick={() =>
+              setEditSection(editSection === "district" ? "" : "district")
+            }
           >
             {editSection === "district" ? "Exit Edit" : "Edit"}
           </button>
         </div>
+
         {editSection === "district" && (
           <ManageCard
             title="Districts"
+            items={districts}
             type="district"
-            items={districts.map((d) => d.name)}
           />
         )}
 
-        {/* DISTRICT SELECT */}
-        <div className="bg-white rounded-lg shadow-sm border p-4 mb-6">
-          <label className="block text-sm font-medium mb-2">District</label>
-          <select
-            value={selectedDistrict}
-            onChange={(e) => {
-              setSelectedDistrict(e.target.value);
-              setSelectedCity("");
-              setSelectedRoute("");
-            }}
-            className="w-full border rounded-md p-2 focus:ring-2 focus:ring-blue-400"
-          >
-            <option value="">Select District</option>
-            {districts.map((d) => (
-              <option key={d.name}>{d.name}</option>
-            ))}
-          </select>
-        </div>
+        <select
+          className="w-full border rounded p-2 mb-6"
+          value={selectedDistrictId ?? ""}
+          onChange={(e) => {
+            const id = Number(e.target.value);
+            const d = districts.find((x) => x.id === id);
 
-        {/* CITY SECTION */}
-        {selectedDistrict && (
+            setSelectedDistrictId(id);
+            setSelectedDistrict(d?.name || "");
+
+            setSelectedCity("");
+            setSelectedCityId(null);
+            setSelectedRoute("");
+            setSelectedRouteId(null);
+
+            if (id) fetchCities(id);
+          }}
+        >
+          <option value="">Select District</option>
+          {districts.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+
+        {/* ---------------- CITIES ---------------- */}
+        {selectedDistrictId && (
           <>
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-2">
               <h2 className="font-semibold text-lg">Cities</h2>
               <button
-                onClick={() =>
-                  setEditSection(editSection === "city" ? "" : "city")
-                }
                 className={`px-3 py-1 rounded text-white ${
                   editSection === "city" ? "bg-red-600" : "bg-blue-600"
                 }`}
+                onClick={() =>
+                  setEditSection(editSection === "city" ? "" : "city")
+                }
               >
                 {editSection === "city" ? "Exit Edit" : "Edit"}
               </button>
             </div>
+
             {editSection === "city" && (
               <ManageCard
                 title="Cities"
+                items={cities}
                 type="city"
-                items={currentDistrict?.cities.map((c) => c.name) || []}
               />
             )}
 
-            {/* CITY SELECT */}
-            <div className="bg-white rounded-lg shadow-sm border p-4 mb-6">
-              <label className="block text-sm font-medium mb-2">City</label>
-              <select
-                value={selectedCity}
-                onChange={(e) => {
-                  setSelectedCity(e.target.value);
-                  setSelectedRoute("");
-                }}
-                className="w-full border rounded-md p-2 focus:ring-2 focus:ring-blue-400"
-              >
-                <option value="">Select City</option>
-                {currentDistrict?.cities.map((c) => (
-                  <option key={c.name}>{c.name}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              className="w-full border rounded p-2 mb-6"
+              value={selectedCityId ?? ""}
+              onChange={(e) => {
+                const id = Number(e.target.value);
+                const c = cities.find((x) => x.id === id);
+
+                setSelectedCityId(id);
+                setSelectedCity(c?.name || "");
+
+                setSelectedRoute("");
+                setSelectedRouteId(null);
+
+                if (id) fetchRoutes(id);
+              }}
+            >
+              <option value="">Select City</option>
+              {cities.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </>
         )}
 
-        {/* ROUTE SECTION */}
-        {selectedCity && (
+        {/* ---------------- ROUTES ---------------- */}
+        {selectedCityId && (
           <>
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-2">
               <h2 className="font-semibold text-lg">Routes</h2>
               <button
-                onClick={() =>
-                  setEditSection(editSection === "route" ? "" : "route")
-                }
                 className={`px-3 py-1 rounded text-white ${
                   editSection === "route" ? "bg-red-600" : "bg-blue-600"
                 }`}
+                onClick={() =>
+                  setEditSection(editSection === "route" ? "" : "route")
+                }
               >
                 {editSection === "route" ? "Exit Edit" : "Edit"}
               </button>
             </div>
+
             {editSection === "route" && (
               <ManageCard
                 title="Routes"
+                items={routes}
                 type="route"
-                items={currentCity?.routes.map((r) => r.name) || []}
               />
             )}
 
-            {/* ROUTE SELECT */}
-            <div className="bg-white rounded-lg shadow-sm border p-4 mb-6">
-              <label className="block text-sm font-medium mb-2">Route</label>
-              <select
-                value={selectedRoute}
-                onChange={(e) => setSelectedRoute(e.target.value)}
-                className="w-full border rounded-md p-2 focus:ring-2 focus:ring-blue-400"
-              >
-                <option value="">Select Route</option>
-                {currentCity?.routes.map((r) => (
-                  <option key={r.name}>{r.name}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              className="w-full border rounded p-2 mb-6"
+              value={selectedRouteId ?? ""}
+              onChange={(e) => {
+                const id = Number(e.target.value);
+                const r = routes.find((x) => x.id === id);
+
+                setSelectedRouteId(id);
+                setSelectedRoute(r?.name || "");
+
+                if (id) fetchPlaces(id);
+              }}
+            >
+              <option value="">Select Route</option>
+              {routes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
           </>
         )}
 
-        {/* PLACE SECTION */}
-        {selectedRoute && (
+        {/* ---------------- PLACES ---------------- */}
+        {selectedRouteId && (
           <>
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-2">
               <h2 className="font-semibold text-lg">Places</h2>
               <button
-                onClick={() =>
-                  setEditSection(editSection === "place" ? "" : "place")
-                }
                 className={`px-3 py-1 rounded text-white ${
                   editSection === "place" ? "bg-red-600" : "bg-blue-600"
                 }`}
+                onClick={() =>
+                  setEditSection(editSection === "place" ? "" : "place")
+                }
               >
                 {editSection === "place" ? "Exit Edit" : "Edit"}
               </button>
             </div>
-            {editSection === "place" ? (
+
+            {editSection === "place" && (
               <ManageCard
                 title="Places"
+                items={places}
                 type="place"
-                items={currentRoute?.places || []}
               />
-            ) : (
-              <DragDropContext onDragEnd={handleDragEnd}>
-                <Droppable droppableId="places">
-                  {(provided) => (
-                    <ul
-                      className="bg-white rounded-lg shadow-sm border p-4 mb-6 divide-y"
-                      {...provided.droppableProps}
-                      ref={provided.innerRef}
+            )}
+
+            {!editSection && (
+              <div className="bg-white rounded p-4 border shadow space-y-2">
+                {places.map((place) => (
+                  <div
+                    key={place.id}
+                    className="flex justify-between items-center"
+                  >
+                    <div className="px-3 py-1 bg-gray-200 rounded font-medium">
+                      {place.order}. {place.name}
+                    </div>
+
+                    <button
+                      className="text-red-600"
+                      onClick={() => handleDelete("place", place.name)}
                     >
-                      {currentRoute?.places.map((place, index) => (
-                        <Draggable
-                          key={place}
-                          draggableId={place}
-                          index={index}
-                        >
-                          {(provided) => (
-                            <li
-                              ref={provided.innerRef}
-                              {...provided.draggableProps}
-                              {...provided.dragHandleProps}
-                              className="p-2 hover:bg-gray-50 flex justify-between items-center"
-                            >
-                              <span>{index + 1}.{place}</span>
-                              <div className="flex gap-2">
-                                <button
-                                  onClick={() => openModal("place", true, place)}
-                                  className="text-blue-600 hover:text-blue-800"
-                                >
-                                  ✏️
-                                </button>
-                                <button
-                                  onClick={() => handleDelete("place", place)}
-                                  className="text-red-600 hover:text-red-800"
-                                >
-                                  🗑️
-                                </button>
-                              </div>
-                            </li>
-                          )}
-                        </Draggable>
-                      ))}
-                      {provided.placeholder}
-                    </ul>
-                  )}
-                </Droppable>
-              </DragDropContext>
+                      🗑️
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </>
         )}
 
-        {/* MODAL */}
-        <Modal />
+        {/* ---------------- MODAL ---------------- */}
+        <Modal
+          modalOpen={modalOpen}
+          isEditing={isEditing}
+          modalType={modalType}
+          newName={newName}
+          setNewName={setNewName}
+          placeOrder={placeOrder}
+  setPlaceOrder={setPlaceOrder}
+          onClose={() => setModalOpen(false)}
+          onSave={handleSave}
+        />
       </main>
     </div>
   );

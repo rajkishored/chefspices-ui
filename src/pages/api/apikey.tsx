@@ -1,24 +1,23 @@
 export const APIKEY = {
   login: "login",
+   user: "users",
+    sales: "sales",
   serviceCenter: "ASCList",
   postrequest: "ServiceRequest",
-  pendingPickup: "PickupPending",
-  spareHikoki: "PTTypelist",
-  spareMetoab: "MetaboTypelist",
-  customMasterMobile: "Customermaster?MobileNo=",
+  getDistrict:"district/get",
+  postDist :"district",
+  getcity :"city",
+  cityByDisId:"district/by-district",
+  routeByCityId:"city/by-city",
+  placeByRouteId:"route/place-by-routeid",
+  postRoute:"route",
+  postPlace:"place",
+  salesByUid :"sales/by-userId",
+  getAllRoutes: "route/get",
+  setRoute:"route/assigntoSalesMan",
+   removeRoute:"route/removetoSalesMan"
 
-  getEstimatePending: "EstimatePending",
-  getPTToolPart: "PTToolPart?ModelNo=",
-  getMetaboToolPart: "MetaboToolPart?ModelNo=",
-  postEstimates: "Estimates",
-  approvalPending: "ApprovalPending",
-  estimateApproveDetails: "Estimates?srid=",
-  postApproval: "Approval",
-  getPickupPending: "PickupPending",
-  updateCourierStatus: "CourierStatus",
-  getASCDeliveryPending: "ASCDeliveryPending",
-  getASCPickupPending: "ASCPickupPending",
-  getDeliveryPending: "DeliveryPending",
-  finalCardPending: "FinalJobcardPending",
-  finalJobCard: "FinalJobCard",
+
+
+
 };

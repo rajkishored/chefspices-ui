@@ -152,7 +152,7 @@ export default function Sidebar({ isOpen, onToggleSidebar }: SidebarProps) {
       name: "Assign To Sales Man",
       icon: <UserCog size={22} />,
       badge: null,
-      route: "/dashboard_page",
+      route: "/assignRoute",
       auth: ["HO"],
     },
     {
@@ -167,7 +167,7 @@ export default function Sidebar({ isOpen, onToggleSidebar }: SidebarProps) {
       name: "Sales man",
       icon: <User2 size={22} />,
       badge: null,
-      route: "/dashboard_page",
+      route: "/salesTable",
       auth: ["HO"],
     },
     {

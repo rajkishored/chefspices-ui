@@ -40,7 +40,7 @@ function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
 
   // Define public routes that don't need authentication
-  const publicRoutes = ["/login"];
+  const publicRoutes = ["/login","/register","/salesCreate"];
   const isPublicPage = publicRoutes.includes(router.pathname);
 
   return (
